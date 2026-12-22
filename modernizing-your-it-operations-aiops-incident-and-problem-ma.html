@@ -1,0 +1,1021 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modernizing your IT Operations (AIOps) incident and problem management system</title>
+<style>
+body{max-width:46rem;margin:2rem auto;padding:0 1rem;font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:#24292f;background:#fff}
+h1,h2,h3,h4,h5,h6{line-height:1.25;margin:1.4em 0 .5em}
+a{color:#0969da}
+img,svg{max-width:100%;height:auto}
+code{font:.9em/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:#f6f8fa;padding:.1em .3em;border-radius:4px}
+pre{background:#f6f8fa;padding:12px 14px;border-radius:6px;overflow-x:auto}
+pre code{background:none;padding:0}
+blockquote{margin:0 0 1em;padding:0 1em;color:#57606a;border-left:4px solid #d0d7de}
+table{border-collapse:collapse;margin:0 0 1em;display:block;overflow-x:auto}
+th,td{border:1px solid #d0d7de;padding:6px 12px}
+hr{border:0;border-top:1px solid #d0d7de;margin:1.5em 0}
+.md-diagram{margin:0 0 1em;text-align:center}
+</style>
+</head>
+<body>
+<h3>Modernizing your IT Operations (AIOps) incident and problem management system</h3>
+<p>Based on your description, I understand your current architecture. You have a pipeline that processes P1, P2, P3 incidents, converts incident information into embeddings, stores them in a vector database, and uses cosine similarity to identify related incidents and problems.</p>
+<p>You then use similarity scores to rank incidents, identify incident-to-problem relationships, and cluster similar problems. When clustering fails, the system attempts to support problem creation.</p>
+<p>My assessment: Your current architecture is a valid semantic-search foundation, but it is not a complete modern AIOps architecture.</p>
+<p>I would not discard your vector database or embeddings. I would evolve the system from a similarity-based incident management solution into an event-driven, graph-based, multi-model AIOps intelligence platform.</p>
+<p>The most important change is this:</p>
+<blockquote>
+<p>Stop treating an incident as just a piece of text. Treat it as an operational event with relationships, temporal patterns, affected services, infrastructure dependencies, and causal evidence.</p>
+</blockquote>
+<p>Let's break down the existing approach, its limitations, and the architecture I would propose.</p>
+<h3>1. Your existing architecture</h3>
+<p>From what you described, your current process looks like this:</p>
+<p>Existing incident intelligence pipeline</p>
+<p>P1 / P2 / P3 incidents</p>
+<p>Short description · Description · Work notes · Close notes · CMDB CI</p>
+<p>Data cleaning and normalization</p>
+<p>Remove noise · Standardize descriptions · Normalize CI references</p>
+<p>Embedding generation</p>
+<p>Convert incident text into vectors</p>
+<p>Vector database</p>
+<p>Store historical incidents and problems</p>
+<p>Cosine similarity</p>
+<p>Retrieve similar incidents · Rank results · Find related problems</p>
+<p>Problem clustering</p>
+<p>Group similar incidents · Identify potential problem records</p>
+<p>There is nothing fundamentally wrong with this approach.</p>
+<p>The limitation is that semantic similarity and operational causality are two different things.</p>
+<p>For example:</p>
+<table>
+<thead>
+<tr>
+<th>Incident</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>INC001</td>
+<td>Payment service unavailable</td>
+</tr>
+<tr>
+<td>INC002</td>
+<td>Payment API timeout</td>
+</tr>
+<tr>
+<td>INC003</td>
+<td>Database connection pool exhausted</td>
+</tr>
+<tr>
+<td>INC004</td>
+<td>Payment transaction failed</td>
+</tr>
+<tr>
+<td>INC005</td>
+<td>Customer unable to complete payment</td>
+</tr>
+</tbody>
+</table>
+<p>All five may have similar embeddings.</p>
+<p>But are they necessarily the same problem?</p>
+<p>No.</p>
+<p>They might be:</p>
+<ul>
+<li>
+<p>Symptoms of one database failure.</p>
+</li>
+<li>
+<p>Different failures in the same application.</p>
+</li>
+<li>
+<p>Independent incidents occurring on the same CI.</p>
+</li>
+<li>
+<p>A common downstream dependency failure.</p>
+</li>
+</ul>
+<p>Cosine similarity cannot reliably distinguish these cases by itself.</p>
+<h3>2. Why your existing approach struggles</h3>
+<p>I see six architectural limitations worth investigating.</p>
+<table>
+<thead>
+<tr>
+<th>Current approach</th>
+<th>Limitation</th>
+<th>Proposed improvement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Embedding entire incident text</td>
+<td>Important fields get mixed together</td>
+<td>Field-aware embeddings</td>
+</tr>
+<tr>
+<td>Cosine similarity</td>
+<td>Similar meaning doesn't imply same root cause</td>
+<td>Hybrid retrieval + reranking</td>
+</tr>
+<tr>
+<td>Last one year only</td>
+<td>Older recurring problems may be missed</td>
+<td>Long-term knowledge with recency weighting</td>
+</tr>
+<tr>
+<td>Similarity-based ranking</td>
+<td>No operational dependency context</td>
+<td>CMDB topology-aware ranking</td>
+</tr>
+<tr>
+<td>Static clustering</td>
+<td>Clusters can be unstable or too broad</td>
+<td>Graph-based and density-based clustering</td>
+</tr>
+<tr>
+<td>Cluster failure triggers problem creation</td>
+<td>No strong causal validation</td>
+<td>Multi-signal problem discovery</td>
+</tr>
+</tbody>
+</table>
+<h3>Limitation 1: Embedding everything into one vector</h3>
+<p>Suppose an incident contains:</p>
+<ul>
+<li>
+<p>Short description: Payment API unavailable.</p>
+</li>
+<li>
+<p>Description: API requests are timing out.</p>
+</li>
+<li>
+<p>CMDB CI: Payment application server.</p>
+</li>
+<li>
+<p>Work notes: Database connections exhausted.</p>
+</li>
+<li>
+<p>Close notes: Connection pool configuration corrected.</p>
+</li>
+</ul>
+<p>These fields have different meanings.</p>
+<p>The short description describes the symptom.</p>
+<p>The work notes describe the investigation.</p>
+<p>The close notes describe the resolution.</p>
+<p>The CMDB CI describes the affected infrastructure.</p>
+<p>If you combine all this text into one embedding, the model may not distinguish symptoms from actual root causes.</p>
+<p>My proposal: use multiple representations per incident.</p>
+<p>Incident INC001</p>
+<p>Symptom representation</p>
+<p>Short description + description</p>
+<p>Vector A</p>
+<p>Technical representation</p>
+<p>Error messages + work notes + diagnostic findings</p>
+<p>Vector B</p>
+<p>Resolution representation</p>
+<p>Close notes + resolution code + corrective action</p>
+<p>Vector C</p>
+<p>Operational representation</p>
+<p>CI + application + service + environment + timestamp</p>
+<p>Structured features + graph relationships</p>
+<p>This allows the retrieval engine to answer different questions:</p>
+<ul>
+<li>
+<p>Have we seen this symptom before?</p>
+</li>
+<li>
+<p>Have we seen this technical failure before?</p>
+</li>
+<li>
+<p>Have we fixed this problem before?</p>
+</li>
+<li>
+<p>Have other components in this service experienced the same issue?</p>
+</li>
+</ul>
+<p>These are four different searches.</p>
+<h3>Limitation 2: Cosine similarity is not enough</h3>
+<p>Consider two incidents:</p>
+<ul>
+<li>
+<p>Incident A: Database connection pool exhausted.</p>
+</li>
+<li>
+<p>Incident B: Database connection pool exhausted.</p>
+</li>
+</ul>
+<p>They have high semantic similarity.</p>
+<p>But consider:</p>
+<ul>
+<li>
+<p>Incident C: Payment API unavailable because the database is unavailable.</p>
+</li>
+<li>
+<p>Incident D: Payment API unavailable because the application server crashed.</p>
+</li>
+</ul>
+<p>Both descriptions may be almost identical, but their root causes are different.</p>
+<p>Cosine similarity measures the angle between vectors. It does not establish causal relationships.</p>
+<p>I recommend:</p>
+<p>Hybrid retrieval = Semantic search + Keyword search + Structured filtering + Reranking.</p>
+<p>For example:</p>
+<table>
+<thead>
+<tr>
+<th>Signal</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense embeddings</td>
+<td>Semantic understanding</td>
+</tr>
+<tr>
+<td>BM25</td>
+<td>Exact technical terms, error codes</td>
+</tr>
+<tr>
+<td>CI match</td>
+<td>Infrastructure relationship</td>
+</tr>
+<tr>
+<td>Service match</td>
+<td>Business-service relationship</td>
+</tr>
+<tr>
+<td>Temporal match</td>
+<td>Incident timing</td>
+</tr>
+<tr>
+<td>Cross-encoder</td>
+<td>More accurate relevance ranking</td>
+</tr>
+</tbody>
+</table>
+<p>The retrieval process should first retrieve perhaps 50–100 candidates, then rerank the most relevant candidates using a cross-encoder.</p>
+<p>This is more informative than directly sorting all incidents by cosine similarity.</p>
+<h3>Limitation 3: One-year historical window</h3>
+<p>I would reconsider the one-year cutoff.</p>
+<p>A problem that occurred 18 months ago might be the exact problem occurring today.</p>
+<p>Instead, maintain two types of knowledge:</p>
+<ul>
+<li>
+<p>Recent operational memory: Recent incidents, alerts and telemetry.</p>
+</li>
+<li>
+<p>Long-term knowledge memory: Historical incidents, confirmed problems, known errors, fixes and recurring patterns.</p>
+</li>
+</ul>
+<p>Use recency as a ranking feature, not an absolute exclusion rule.</p>
+<p>For example, a confirmed root-cause match from two years ago may be more valuable than a recent incident with similar wording.</p>
+<h3>3. What modern AIOps systems should look like</h3>
+<p>The modern approach is not simply replacing cosine similarity with a newer embedding model.</p>
+<p>It combines several intelligence techniques:</p>
+<ul>
+<li>
+<p>Semantic intelligence.</p>
+</li>
+<li>
+<p>Event correlation.</p>
+</li>
+<li>
+<p>Temporal intelligence.</p>
+</li>
+<li>
+<p>Topology and graph intelligence.</p>
+</li>
+<li>
+<p>Anomaly detection.</p>
+</li>
+<li>
+<p>Root-cause inference.</p>
+</li>
+<li>
+<p>Knowledge retrieval.</p>
+</li>
+<li>
+<p>Human-validated learning.</p>
+</li>
+</ul>
+<p>This is consistent with the direction of current ITOM/AIOps architectures. ServiceNow's ITOM documentation describes event correlation, anomaly detection, service impact and root-cause analysis using operational context and CMDB relationships. ServiceNow +2</p>
+<p>Here is the architecture I would propose.</p>
+<h3>Proposed architecture: Multi-layer AIOps intelligence</h3>
+<p>1. Multi-source data ingestion</p>
+<p>Incidents · Problems · Changes · Alerts · Logs · Metrics · Traces · CMDB</p>
+<p>2. Data normalization and entity resolution</p>
+<p>Service identity · CI identity · Error signatures · Event timestamps</p>
+<p>3. Multi-model intelligence layer</p>
+<p>Semantic AI</p>
+<p>Embeddings + reranking</p>
+<p>Time-series AI</p>
+<p>Anomaly detection</p>
+<p>Graph AI</p>
+<p>Dependency analysis</p>
+<p>Event AI</p>
+<p>Correlation + deduplication</p>
+<p>4. Incident intelligence and problem discovery</p>
+<p>Incident matching · Event grouping · Root-cause candidates · Problem clusters</p>
+<p>5. Decision and knowledge layer</p>
+<p>Create problem recommendations · Suggest known errors · Recommend remediation</p>
+<p>6. Human validation and continuous learning</p>
+<p>Analyst feedback · Confirmed root cause · Model evaluation · Knowledge updates</p>
+<p>The major difference is that the system now has independent intelligence engines which contribute evidence to a single problem-discovery decision.</p>
+<h3>4. Which modern algorithms should replace or complement your current algorithms?</h3>
+<p>This is probably the most important technical decision.</p>
+<p>I would not select one algorithm for everything. Different operational problems require different algorithms.</p>
+<p>Here is the proposed algorithm stack.</p>
+<table>
+<thead>
+<tr>
+<th>Problem to solve</th>
+<th>Algorithm</th>
+<th>Why use it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Semantic incident search</td>
+<td>Dense embeddings + BM25</td>
+<td>Understand meaning and exact technical terms</td>
+</tr>
+<tr>
+<td>Search relevance</td>
+<td>Cross-encoder reranker</td>
+<td>Improve candidate ranking</td>
+</tr>
+<tr>
+<td>Incident deduplication</td>
+<td>Similarity threshold + classification</td>
+<td>Identify duplicate tickets</td>
+</tr>
+<tr>
+<td>Incident clustering</td>
+<td>HDBSCAN</td>
+<td>Discover variable-density clusters and outliers</td>
+</tr>
+<tr>
+<td>Problem relationship discovery</td>
+<td>Leiden graph clustering</td>
+<td>Identify connected operational patterns</td>
+</tr>
+<tr>
+<td>Event correlation</td>
+<td>Temporal correlation + topology rules</td>
+<td>Find related events across infrastructure</td>
+</tr>
+<tr>
+<td>Anomaly detection</td>
+<td>Isolation Forest / STL / change-point detection</td>
+<td>Identify abnormal operational behaviour</td>
+</tr>
+<tr>
+<td>Root-cause inference</td>
+<td>Bayesian networks + dependency graphs</td>
+<td>Rank probable causes</td>
+</tr>
+<tr>
+<td>Incident recurrence prediction</td>
+<td>Gradient boosting / survival models</td>
+<td>Estimate recurrence risk</td>
+</tr>
+</tbody>
+</table>
+<p>Let's examine the important ones.</p>
+<h3>A. Hybrid search with cross-encoder reranking</h3>
+<p>Recommended immediate upgrade</p>
+<p>Keep your existing vector database.</p>
+<p>But change how retrieval works.</p>
+<p>Incoming incident</p>
+<p>Payment API timeout on production server</p>
+<p>Vector search</p>
+<p>Semantic matches</p>
+<p>BM25 search</p>
+<p>Keyword matches</p>
+<p>Candidate fusion</p>
+<p>Combine and deduplicate results</p>
+<p>Cross-encoder reranking</p>
+<p>Compare query and candidate together</p>
+<p>Ranked incidents</p>
+<p>Top relevant historical incidents</p>
+<p>Why cross-encoder?</p>
+<p>Your embedding model converts text into vectors independently. A cross-encoder evaluates the query and candidate together, allowing more detailed relevance evaluation.</p>
+<p>For example, it can distinguish:</p>
+<ul>
+<li>
+<p>Database connection pool exhaustion.</p>
+</li>
+<li>
+<p>Database connection timeout.</p>
+</li>
+<li>
+<p>Database authentication failure.</p>
+</li>
+</ul>
+<p>These are related technically but represent different failure modes.</p>
+<h3>B. HDBSCAN for incident discovery</h3>
+<p>Recommended for offline discovery</p>
+<p>If your current clustering is based on fixed similarity thresholds or K-means, I would test HDBSCAN.</p>
+<p>Why?</p>
+<p>K-means requires you to decide the number of clusters in advance.</p>
+<p>DBSCAN can struggle when clusters have significantly different densities.</p>
+<p>HDBSCAN explores different density levels and can leave incidents unclustered rather than forcing every incident into a group. scikit-learn 1.10.0 documentation +1</p>
+<p>A proposed pipeline:</p>
+<ul>
+<li>
+<p>Generate incident embeddings.</p>
+</li>
+<li>
+<p>Apply dimensionality reduction, such as UMAP, for clustering.</p>
+</li>
+<li>
+<p>Run HDBSCAN.</p>
+</li>
+<li>
+<p>Extract cluster membership and outliers.</p>
+</li>
+<li>
+<p>Generate cluster descriptions.</p>
+</li>
+<li>
+<p>Validate whether each cluster represents one operational issue.</p>
+</li>
+</ul>
+<p>Important: UMAP should be used for the clustering representation, not as a replacement for your original embeddings during accurate similarity retrieval.</p>
+<p>Also, don't blindly use HDBSCAN on every incident in one giant dataset. Separate incident families or service domains where appropriate.</p>
+<h3>C. Leiden graph clustering</h3>
+<p>My recommended advanced addition</p>
+<p>This is where I would make a significant architectural change.</p>
+<p>Instead of clustering only vectors, build an incident relationship graph.</p>
+<p>Consider this example:</p>
+<p>Example operational relationship graph</p>
+<p>Database CI</p>
+<p>DB-PROD-01</p>
+<p>INC001</p>
+<p>Connection timeout</p>
+<p>INC002</p>
+<p>Connection pool exhausted</p>
+<p>INC003</p>
+<p>Payment API failure</p>
+<p>INC004</p>
+<p>Order service timeout</p>
+<p>Potential common problem</p>
+<p>Shared database connection exhaustion</p>
+<p>Illustrative relationships. The shared CI alone does not prove a common root cause.</p>
+<p>Graph nodes can represent:</p>
+<ul>
+<li>
+<p>Incidents.</p>
+</li>
+<li>
+<p>Problems.</p>
+</li>
+<li>
+<p>Configuration items.</p>
+</li>
+<li>
+<p>Applications.</p>
+</li>
+<li>
+<p>Business services.</p>
+</li>
+<li>
+<p>Changes.</p>
+</li>
+<li>
+<p>Alerts.</p>
+</li>
+<li>
+<p>Error signatures.</p>
+</li>
+</ul>
+<p>Graph edges can represent:</p>
+<ul>
+<li>
+<p>Affected by same CI.</p>
+</li>
+<li>
+<p>Depends on same service.</p>
+</li>
+<li>
+<p>Occurred within the same time window.</p>
+</li>
+<li>
+<p>Similar technical symptoms.</p>
+</li>
+<li>
+<p>Caused by the same confirmed problem.</p>
+</li>
+<li>
+<p>Followed a particular change.</p>
+</li>
+</ul>
+<p>Use Leiden community detection to find densely connected groups.</p>
+<p>The graph can expose relationships that text similarity misses.</p>
+<p>For instance, two incidents may have different descriptions but share a common infrastructure dependency and a matching temporal anomaly.</p>
+<p>One caution: A graph community is a relationship group, not automatically a confirmed root cause. That distinction is essential.</p>
+<h3>D. Temporal event correlation</h3>
+<p>This is a major missing capability if you are relying primarily on historical incident descriptions.</p>
+<p>Imagine:</p>
+<ul>
+<li>
+<p>10:05 — Database CPU spikes.</p>
+</li>
+<li>
+<p>10:07 — Application connection pool saturates.</p>
+</li>
+<li>
+<p>10:08 — Payment API latency increases.</p>
+</li>
+<li>
+<p>10:09 — Customer transactions fail.</p>
+</li>
+<li>
+<p>10:10 — Multiple incidents are created.</p>
+</li>
+</ul>
+<p>These events may represent one underlying infrastructure issue.</p>
+<p>Your system should correlate them using:</p>
+<ul>
+<li>
+<p>Event timestamps.</p>
+</li>
+<li>
+<p>CI relationships.</p>
+</li>
+<li>
+<p>Service dependencies.</p>
+</li>
+<li>
+<p>Metric deviations.</p>
+</li>
+<li>
+<p>Alert patterns.</p>
+</li>
+<li>
+<p>Change history.</p>
+</li>
+</ul>
+<p>Use sliding time windows, event sequence analysis and topology-based correlation.</p>
+<p>For telemetry integration, OpenTelemetry provides common conventions for associating logs, metrics, traces and infrastructure resources. It also supports correlation through timestamps, trace IDs and resource context. OpenTelemetry +2</p>
+<p>This is important because incident tickets are often created after the technical failure starts. The original root-cause evidence may be present in monitoring data rather than ticket descriptions.</p>
+<h3>5. The biggest architectural improvement: Build an operational knowledge graph</h3>
+<p>I would make this the central long-term investment.</p>
+<p>Your CMDB should not remain just another text field in the embedding.</p>
+<p>Use it as a structured relationship model.</p>
+<p>For example:</p>
+<p>Operational knowledge graph</p>
+<p>Business service</p>
+<p>Payment Service</p>
+<p>depends on</p>
+<p>Application</p>
+<p>Payment API</p>
+<p>Database</p>
+<p>Payment DB</p>
+<p>runs on / connects to</p>
+<p>Application CI</p>
+<p>APP-PROD-01</p>
+<p>Database CI</p>
+<p>DB-PROD-01</p>
+<p>Related operational records</p>
+<p>Incidents</p>
+<p>INC001</p>
+<p>Problems</p>
+<p>PRB001</p>
+<p>Changes</p>
+<p>CHG001</p>
+<p>With this model, when a new incident arrives, the system can explore:</p>
+<ul>
+<li>
+<p>Is the affected CI already experiencing other incidents?</p>
+</li>
+<li>
+<p>Are its upstream or downstream dependencies experiencing anomalies?</p>
+</li>
+<li>
+<p>Was a change recently implemented?</p>
+</li>
+<li>
+<p>Does a confirmed historical problem affect this service?</p>
+</li>
+<li>
+<p>Are multiple application failures associated with the same infrastructure component?</p>
+</li>
+</ul>
+<p>This gives you a much stronger foundation for root-cause analysis.</p>
+<h3>6. How to redesign problem creation</h3>
+<p>This is where I would change your existing workflow most significantly.</p>
+<p>Your current approach sounds like:</p>
+<p><code>Incident → Similarity search → Clustering → If clustering fails → Problem creation</code></p>
+<p>I would replace it with:</p>
+<p><code>Incident → Multi-signal correlation → Root-cause hypothesis → Problem candidate → Validation → Problem creation</code></p>
+<p>Why?</p>
+<p>A clustering failure does not mean that a new problem exists.</p>
+<p>It might simply mean:</p>
+<ul>
+<li>
+<p>The incident has never been seen before.</p>
+</li>
+<li>
+<p>The embedding model doesn't understand the technical terminology.</p>
+</li>
+<li>
+<p>The incident has incomplete information.</p>
+</li>
+<li>
+<p>The incident belongs to a sparse cluster.</p>
+</li>
+<li>
+<p>The issue is genuinely new.</p>
+</li>
+</ul>
+<p>These situations require different decisions.</p>
+<h3>Proposed problem discovery decision engine</h3>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Recommended action</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Strong match with existing problem</td>
+<td>Link incident to existing problem</td>
+</tr>
+<tr>
+<td>Multiple incidents, common CI and matching technical signature</td>
+<td>Recommend problem candidate</td>
+</tr>
+<tr>
+<td>Strong temporal and topology correlation</td>
+<td>Investigate common root cause</td>
+</tr>
+<tr>
+<td>Repeated incidents with different symptoms</td>
+<td>Perform graph-based correlation</td>
+</tr>
+<tr>
+<td>New incident with no supporting evidence</td>
+<td>Keep as unclassified incident</td>
+</tr>
+<tr>
+<td>Confirmed root cause</td>
+<td>Create or update problem record</td>
+</tr>
+</tbody>
+</table>
+<p>A particularly important distinction:</p>
+<p>Problem creation should be evidence-driven, not cluster-driven.</p>
+<h3>7. Introduce a multi-signal problem confidence score</h3>
+<p>Rather than using cosine similarity as the final decision, calculate a confidence score from independent evidence.</p>
+<p>For example:</p>
+<p>S = 0.25S_{\text{semantic}}
++0.20S_{\text{CI}}
++0.15S_{\text{temporal}}
++0.20S_{\text{topology}}
++0.10S_{\text{technical}}
++0.10S_{\text{history}}</p>
+<p>These weights are illustrative starting values. They should be learned or calibrated against confirmed problem records.</p>
+<p>Where:</p>
+<ul>
+<li>
+<p>Semantic: Similarity of incident symptoms.</p>
+</li>
+<li>
+<p>CI: Same or related configuration item.</p>
+</li>
+<li>
+<p>Temporal: Incidents occurring within a relevant time window.</p>
+</li>
+<li>
+<p>Topology: Shared service dependency.</p>
+</li>
+<li>
+<p>Technical: Similar error signatures and failure modes.</p>
+</li>
+<li>
+<p>History: Similarity to confirmed historical problems and resolutions.</p>
+</li>
+</ul>
+<p>The system can then produce an explanation:</p>
+<p>Problem candidate assessment</p>
+<p>PRB-CANDIDATE-001</p>
+<p>Illustrative</p>
+<h3>87%</h3>
+<p>Illustrative evidence confidence, not a calibrated probability.</p>
+<table>
+<thead>
+<tr>
+<th>Evidence</th>
+<th>Score</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Semantic match</td>
+<td>92%</td>
+</tr>
+<tr>
+<td>CI relationship</td>
+<td>100%</td>
+</tr>
+<tr>
+<td>Temporal correlation</td>
+<td>85%</td>
+</tr>
+<tr>
+<td>Topology relationship</td>
+<td>90%</td>
+</tr>
+<tr>
+<td>Technical signature</td>
+<td>80%</td>
+</tr>
+<tr>
+<td>Historical recurrence</td>
+<td>65%</td>
+</tr>
+</tbody>
+</table>
+<p>AI explanation</p>
+<p>Multiple incidents affect the same production service. Their technical signatures are consistent with database connection exhaustion, and a related infrastructure anomaly was observed during the same period.</p>
+<p>Recommended action: Investigate as a common problem candidate.</p>
+<p>Do not automatically create a problem just because the score crosses a threshold. Require appropriate evidence and analyst validation, especially for high-impact incidents.</p>
+<h3>8. What I would actually implement in your environment</h3>
+<p>I would not replace everything in one go.</p>
+<p>I would introduce the following components incrementally.</p>
+<table>
+<thead>
+<tr>
+<th>Component</th>
+<th>Suggested technology</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Incident ingestion</td>
+<td>ServiceNow APIs / Kafka</td>
+</tr>
+<tr>
+<td>Data processing</td>
+<td>Python / Spark</td>
+</tr>
+<tr>
+<td>Embeddings</td>
+<td>Modern domain-tested embedding model</td>
+</tr>
+<tr>
+<td>Vector search</td>
+<td>Existing vector DB</td>
+</tr>
+<tr>
+<td>Keyword search</td>
+<td>OpenSearch / Elasticsearch</td>
+</tr>
+<tr>
+<td>Reranking</td>
+<td>Cross-encoder</td>
+</tr>
+<tr>
+<td>Clustering</td>
+<td>HDBSCAN</td>
+</tr>
+<tr>
+<td>Relationship graph</td>
+<td>Neo4j</td>
+</tr>
+<tr>
+<td>Graph clustering</td>
+<td>Leiden</td>
+</tr>
+<tr>
+<td>Anomaly detection</td>
+<td>Isolation Forest / time-series models</td>
+</tr>
+<tr>
+<td>Root-cause ranking</td>
+<td>Bayesian inference + graph analysis</td>
+</tr>
+<tr>
+<td>LLM reasoning</td>
+<td>Enterprise-approved LLM</td>
+</tr>
+<tr>
+<td>Monitoring</td>
+<td>OpenTelemetry</td>
+</tr>
+</tbody>
+</table>
+<p>You don't necessarily need Neo4j if your existing database can support the graph workload. Likewise, don't introduce Kafka or Spark unless ingestion volume and processing requirements justify them.</p>
+<h3>Proposed migration strategy</h3>
+<ul>
+<li>
+<p>Phase 1 — Improve your existing semantic intelligence</p>
+<ul>
+<li>
+<p>Preserve your current embeddings and vector DB.</p>
+</li>
+<li>
+<p>Introduce field-specific embeddings.</p>
+</li>
+<li>
+<p>Add BM25 retrieval.</p>
+</li>
+<li>
+<p>Add cross-encoder reranking.</p>
+</li>
+<li>
+<p>Evaluate search quality against analyst-confirmed matches.</p>
+</li>
+</ul>
+<p>First priority</p>
+</li>
+<li>
+<p>Phase 2 — Modernize clustering</p>
+<ul>
+<li>
+<p>Benchmark HDBSCAN.</p>
+</li>
+<li>
+<p>Separate duplicate detection from root-cause clustering.</p>
+</li>
+<li>
+<p>Introduce Leiden graph clustering.</p>
+</li>
+<li>
+<p>Handle outliers without forcing cluster assignments.</p>
+</li>
+<li>
+<p>Track cluster stability over time.</p>
+</li>
+</ul>
+</li>
+<li>
+<p>Phase 3 — Add operational intelligence</p>
+<ul>
+<li>
+<p>Integrate CMDB dependency relationships.</p>
+</li>
+<li>
+<p>Integrate change records.</p>
+</li>
+<li>
+<p>Integrate logs, metrics and traces.</p>
+</li>
+<li>
+<p>Introduce temporal event correlation.</p>
+</li>
+<li>
+<p>Build probable root-cause ranking.</p>
+</li>
+</ul>
+</li>
+<li>
+<p>Phase 4 — Intelligent problem management</p>
+<ul>
+<li>
+<p>Generate problem candidates.</p>
+</li>
+<li>
+<p>Retrieve historical resolutions.</p>
+</li>
+<li>
+<p>Explain the supporting evidence.</p>
+</li>
+<li>
+<p>Collect analyst feedback.</p>
+</li>
+<li>
+<p>Update the knowledge base with confirmed outcomes.</p>
+</li>
+</ul>
+</li>
+</ul>
+<h3>9. How to measure whether the new system is better</h3>
+<p>Don't measure success just by how many incidents are clustered.</p>
+<p>Use operational metrics:</p>
+<table>
+<thead>
+<tr>
+<th>KPI</th>
+<th>What it measures</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Precision@10</td>
+<td>Relevant incidents among top 10 search results</td>
+</tr>
+<tr>
+<td>Recall@10</td>
+<td>Relevant historical incidents retrieved</td>
+</tr>
+<tr>
+<td>Cluster purity</td>
+<td>Whether clusters contain genuinely related incidents</td>
+</tr>
+<tr>
+<td>Cluster coverage</td>
+<td>Percentage of incidents assigned to meaningful groups</td>
+</tr>
+<tr>
+<td>Root-cause accuracy</td>
+<td>Whether suggested causes match confirmed causes</td>
+</tr>
+<tr>
+<td>Problem recommendation precision</td>
+<td>How many proposed problems are accepted</td>
+</tr>
+<tr>
+<td>MTTR reduction</td>
+<td>Reduction in resolution time</td>
+</tr>
+<tr>
+<td>Duplicate reduction</td>
+<td>Reduction in duplicate incident records</td>
+</tr>
+</tbody>
+</table>
+<p>Create a historical benchmark using resolved incidents and confirmed problem relationships. Use time-based holdout testing to prevent information leakage from future resolutions.</p>
+<h3>10. My final architectural recommendation</h3>
+<p>Recommended target architecture</p>
+<p>I would evolve your current system into this:</p>
+<h3>Enterprise AIOps Intelligence Platform</h3>
+<p>Target-state logical architecture</p>
+<p>Operational data</p>
+<p>Incidents · Problems · Changes · Alerts · Logs · Metrics · Traces</p>
+<p>Unified data and entity layer</p>
+<p>Normalization · CI resolution · Service identity · Time alignment</p>
+<p>Semantic intelligence</p>
+<p>Embeddings, BM25, reranking, HDBSCAN</p>
+<p>Topology intelligence</p>
+<p>CMDB graph, Leiden, dependency analysis</p>
+<p>Temporal intelligence</p>
+<p>Event correlation, anomaly detection</p>
+<p>Predictive intelligence</p>
+<p>Root-cause ranking, recurrence prediction</p>
+<p>AIOps correlation and decision engine</p>
+<p>Evidence fusion · Confidence scoring · Problem discovery</p>
+<p>ITSM workflow automation</p>
+<p>Incident linking · Problem recommendations · Known-error suggestions · Remediation</p>
+<p>Human feedback and continuous learning</p>
+<h3>11. Five questions I need answered to design the actual replacement</h3>
+<p>I don't want to recommend algorithms without understanding the current implementation. These answers will determine the right architecture.</p>
+<p>1. Which ITSM platform are you using?</p>
+<p>ServiceNow ITSM</p>
+<p>BMC Helix</p>
+<p>Jira Service Management</p>
+<p>Custom ITSM</p>
+<p>2. Which vector database?</p>
+<p>Pinecone</p>
+<p>FAISS</p>
+<p>Milvus</p>
+<p>Weaviate</p>
+<p>Qdrant</p>
+<p>Chroma</p>
+<p>Elasticsearch / OpenSearch</p>
+<p>Other</p>
+<p>3. Which clustering algorithm are you currently using?</p>
+<p>K-means</p>
+<p>DBSCAN</p>
+<p>HDBSCAN</p>
+<p>Agglomerative clustering</p>
+<p>Similarity threshold-based grouping</p>
+<p>Custom algorithm</p>
+<p>Not sure</p>
+<p>4. How many historical incidents approximately?</p>
+<p>Below 100,000</p>
+<p>100,000–500,000</p>
+<p>500,000–1 million</p>
+<p>More than 1 million</p>
+<p>5. Do you ingest monitoring and observability data?</p>
+<p>Only incidents, problems and CMDB</p>
+<p>Incidents + problems + CMDB + changes</p>
+<p>Full logs + metrics + traces + alerts</p>
+<p>Partial observability integration</p>
+<p>Design my target AIOps architecture</p>
+<p>One final thought: I would preserve your existing vector-search investment and make it one intelligence component within a larger platform. The biggest leap is moving from finding incidents that look similar to understanding why multiple operational failures are happening together.</p>
+<p>That is the difference between a semantic incident-search system and a mature AIOps problem-discovery platform.</p>
+<h3>Technical references</h3>
+<ul>
+<li>
+<p><a href="https://www.servicenow.com/docs/r/it-operations-management/exploring-itom-aiops.html?utm_source=chatgpt.com">ServiceNow — Exploring ITOM AIOps</a></p>
+</li>
+<li>
+<p><a href="https://www.servicenow.com/docs/r/yokohama/it-operations-management/itom-health-use-case-example.html?utm_source=chatgpt.com">ServiceNow — ITOM AIOps use case</a></p>
+</li>
+<li>
+<p><a href="https://opentelemetry.io/docs/specs/semconv/?utm_source=chatgpt.com">OpenTelemetry semantic conventions</a></p>
+</li>
+<li>
+<p><a href="https://scikit-learn.org/stable/modules/clustering.html?utm_source=chatgpt.com">Scikit-learn — Clustering algorithms</a></p>
+</li>
+<li>
+<p><a href="https://maartengr.github.io/BERTopic/algorithm/algorithm.html?utm_source=chatgpt.com">BERTopic — Embedding and clustering architecture</a></p>
+</li>
+</ul>
+
+</body>
+</html>
